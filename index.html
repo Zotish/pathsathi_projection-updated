@@ -323,10 +323,10 @@ main{max-width:1200px}
 #editForm h2{font-size:23px;margin:3px 0;letter-spacing:-.6px}
 #editForm #scope{font-size:13px;color:#08766b;font-weight:bold}
 #editForm #closeEdit{font-size:24px;border:none;padding:0 5px;align-self:flex-start}
-#editForm header,#editForm footer{display:flex;justify-content:space-between;gap:8px}
+#editForm header{align-items:center;margin-bottom:-6px}#editForm header,#editForm footer{display:flex;justify-content:space-between;gap:8px}
 #editForm footer{justify-content:flex-end}
-#editForm #measure{width:100%;max-width:100%;font-size:15px;opacity:1;color:inherit}
-#editForm #measure:disabled{appearance:none;background:none;border:none;padding:0;margin-bottom:-10px;font-weight:700}
+#editForm #measure{flex:1;min-width:0;max-width:100%;font-size:15px;opacity:1;color:inherit}
+#editForm #measure:disabled{appearance:none;background:none;border:none;padding:0;margin-bottom:0;font-weight:700}
 #editForm label{display:flex;align-items:center;gap:8px;border-radius:10px;border:1px solid #adbfbc;padding:11px 14px;font-weight:700}
 #editForm label:focus-within{outline:2px solid #128982}
 #editForm input{width:100%;min-width:0;font:inherit;font-size:23px;border:none;outline:none;color:inherit}
@@ -365,11 +365,10 @@ main{max-width:1200px}
 <details><summary>Annual financials and customer targets</summary><div class="scroll"><table id="annual"></table></div></details>
 <details><summary>Scenario assumptions and funding</summary><div class="scroll"><table id="assumptions"></table></div></details>
 </div></main>
-<dialog id="editor" aria-labelledby="editTitle"><form id="editForm">
-<header><div><div id="scope"></div><h2 id="editTitle">Edit scenario</h2></div><button type="button" id="closeEdit" aria-label="Close">×</button></header>
-<select id="measure" aria-label="Metric"></select>
+<dialog id="editor" aria-label="Edit value"><form id="editForm">
+<header><select id="measure" aria-label="Metric"></select><button type="button" id="closeEdit" aria-label="Close">×</button></header>
 <label><input id="amount" autocomplete="off" inputmode="decimal" aria-label="New value"><span id="suffix"></span></label>
-<p id="rule"></p><div id="preview" aria-live="polite"></div><p id="err" role="alert"></p>
+<div id="preview" aria-live="polite"></div><p id="err" role="alert"></p>
 <footer><button type="button" id="cancelEdit">Cancel</button><button type="submit" id="commitEdit" disabled>Apply changes</button></footer>
 </form></dialog>
 <div id="tip" role="status" hidden></div>
@@ -1089,8 +1088,8 @@ function preview(){
  }catch(e){err.textContent=e.message}
 }
 function choose(){
- const s=options[+chooser.value];$('scope').textContent=scenario.value+' · '+s.scope;
- $('rule').textContent=s.note;$('suffix').textContent=s.kind==='$'?'USD':s.kind==='count'?'Count':s.kind;
+ const s=options[+chooser.value];D.setAttribute('aria-label',s.title);
+ $('suffix').textContent=s.kind==='$'?'USD':s.kind==='count'?'Count':s.kind;
  valueField.value=valueField.dataset.initial=String(+s.get(model).toFixed(s.kind==='count'?0:s.kind==='$'?2:4));
  preview();valueField.focus();valueField.select()
 }
