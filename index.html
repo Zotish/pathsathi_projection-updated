@@ -759,7 +759,7 @@ function customers(){
  sheet('Customer changes by period',['Period','Active','Free','Paying','Paid shops','Provider plans','New shops','Cancelled','Net shops'],details)+
  duo(frame('<h2>Merchant movement · '+yearName(cut)+'</h2>'+pairs([['Opening paid merchants',people(model.months[cut*12-1]?.m||0)],['New paid merchants',people(model.unit[cut].new)],['Cancellations',people(add(model.months.slice(cut*12,cut*12+12).map(r=>r.lost)))],['Closing paid merchants',num(y.merchants)]])),
  frame('<h2>Proposed acquisition tests</h2>'+pairs([['Community group referrals','7-day activation'],['In-store QR codes','First orders'],['Shop demos in Queens','Paid conversions'],['Provider outreach','Lead plan renewals']])))+
- disclosure('How customer estimates work','<p>The workbook interpolates active users within each operating year. Paying share rises from 1% at launch to '+pct(model.months[12*cut+11].p/model.months[12*cut+11].u,1)+' by month 12. New merchant starts are spread evenly within each quarter and cancellations apply monthly.</p><p>Provider plans are estimated from three plans per 1,000 active users at maturity. The model applies a quarterly ramp starting in Year 2. These are plan equivalents, not a verified provider count.</p>')+next(3);
+ disclosure('How customer estimates work','<p>The workbook interpolates active users within each operating year. Paying share rises from 1% at launch to '+pct(model.months[11].p/model.months[11].u,1)+' by month 12. New merchant starts are spread evenly within each quarter and cancellations apply monthly.</p><p>Provider plans are estimated from three plans per 1,000 active users at maturity. The model applies a quarterly ramp starting in Year 2. These are plan equivalents, not a verified provider count.</p>')+next(3);
 }
 function mini(title,labels,counts,colors2,display){
  let angle=0,markup='',list='';
@@ -850,7 +850,7 @@ function simulate(name,input){
  a.cash.slice(0,2).forEach(q=>{q.spend*=f('build');q.uses=q.uses.map(v=>v*f('build'));q.net=-q.spend;q.cum=balance+=q.net});
  a.cash.forEach((q,i)=>q.fund=f('fund'+i,q.fund));
  a.prices=[];a.mix=[];
- let userScale=dr[1]/b.drivers[1];
+ const demand=dr[1]/b.drivers[1];
  for(let i=0;i<5;i++){
   const y=a.years[i],u=a.unit[i],v=y.values,old=b.unit[i],offset=i*12;
   const churn=f('ch'+i,Math.min(.99,old.churn+dr[3]-b.drivers[3])),ub=f('ub'+i,.75),mb=f('mb'+i,.65);
@@ -858,17 +858,28 @@ function simulate(name,input){
   const mul=n=>f('r'+i)*f('g'+groups.find(g=>n>=g[2]&&n<=g[3])[1]+':'+i)*prices;
   const price=[19,49,2.99,6.99,120].map((x,j)=>x*b.drivers[2]*mul(planIds[j])*f('price'+j)*f('subs'+i));
   a.prices.push(price);a.mix.push([ub,mb]);
-  userScale*=f('u'+i);
+
   Object.keys(v).forEach(k=>v[k]=0);
   const mm=a.months.slice(offset,offset+12),bm=b.months.slice(offset,offset+12);
   const sum=(arr,k)=>add(arr.map(z=>z[k]));
+  // Apply the scenario's baseline acquisition efficiency to incremental marketing spend.
+  // Cost-only edits change unit prices, not the volume of campaigns purchased.
+  const open=a.months[offset-1]?.u||0,open0=b.months[offset-1]?.u||0;
+  const gain0=bm[11].u-open0,marketing=budget*f('g74:'+i);
+  const close=(open+gain0*demand*marketing)*f('u'+i);
+  mm.forEach((m,j)=>{
+   const fraction=(bm[j].u-open0)/gain0;
+   m.u=open+(close-open)*fraction;
+   m.v*=m.u/bm[j].u*f('providers'+i);
+  });
+  // Preserve the original quarterly sign-up rate per active user and monthly retention.
+  const reach=Array.from({length:4},(_,q)=>sum(mm.slice(3*q,3*q+3),'u')/sum(bm.slice(3*q,3*q+3),'u'));
   mm.forEach((m,j)=>{
    const t=offset+j;
-   m.u*=userScale;
-   m.added*=dr[0]/b.drivers[0]*f('adds'+i);
+   m.added*=reach[Math.floor(j/3)]*dr[0]/b.drivers[0]*f('adds'+i);
    m.lost=shops*churn;shops+=m.added-m.lost;m.m=shops;
    m.p=m.u*(.01+(f('share'+i,dr[4])-.01)*Math.min(1,t/11));
-   m.v*=userScale*f('providers'+i);
+
    m.sub=[shops*mb,shops*(1-mb),m.p*ub,m.p*(1-ub),m.v].map((n,k)=>n*price[k]);
   });
   const qs=a.cash.slice(2+i*4,6+i*4);
@@ -876,7 +887,7 @@ function simulate(name,input){
    const ms=mm.slice(j*3,j*3+3),bs=bm.slice(j*3,j*3+3),base=ledger[name][4*i+j];
    const M=sum(ms,'m'),U=sum(ms,'u'),P=sum(ms,'p'),rm=M/sum(bs,'m'),rf=(U-P)/(sum(bs,'u')-sum(bs,'p')),ra=sum(ms,'added')/sum(bs,'added');
    const delta=Math.max(0,ms[2].u-(a.months[offset+j*3-1]?.u||0)),oldDelta=Math.max(0,bs[2].u-(b.months[offset+j*3-1]?.u||0));
-   const row={};
+   const row={},userScale=reach[j];
    for(let k=18;k<=37;k++){
     const l=planIds.indexOf(k);
     row[k]=l>=0?add(ms.map(m=>m.sub[l])):base[k-18]*mul(k)*(k<=23?rm*(k===20||k===23?f('vol'+i):1):k===26?rm*rf/userScale:k===37?1:k>=32?rf:userScale);
@@ -906,8 +917,11 @@ function simulate(name,input){
   u.new=sum(mm,'added');u.volume=old.volume*sum(mm,'m')/sum(bm,'m')*f('vol'+i);
   u.churn=churn;u.arpa=(v[38]+v[39])/sum(mm,'m');u.margin=1-v[55]/y.revenue;u.ltv=u.arpa*u.margin/churn;
   u.cac=(v[62]+v[50]+v[51])/u.new;u.ratio=u.cac?u.ltv/u.cac:0;u.payback=u.arpa*u.margin>0?u.cac/(u.arpa*u.margin):0;
-  u.arpu=(v[40]+v[41]+v[42])/sum(mm,'u');u.netU=Math.max(0,y.users-(a.years[i-1]?.users||0));u.brand=u.netU?(v[60]+v[61])/u.netU:0;
+  u.arpu=(v[40]+v[41]+v[42])/sum(mm,'u');u.netU=Math.max(0,close-open);u.brand=u.netU?(v[60]+v[61])/u.netU:0;
  }
+ // Report the realized sign-up and audience ratios after per-year edits.
+ dr[0]=add(a.months.map(m=>m.added))/add(originals.Plan.months.map(m=>m.added));
+ dr[1]=a.months[59].u/originals.Plan.months[59].u;
  const final=a.years[5],all=a.years.slice(0,5);
  for(const k of ['revenue','cost','ebitda','tax','net'])final[k]=add(all.map(y=>y[k]));
  for(const k of ['users','merchants','paying','cum'])final[k]=all[4][k];
@@ -955,9 +969,9 @@ function cohort(k,i,label,get){
 }
 const unitNames={ratio:'LTV / CAC',cac:'Merchant CAC',ltv:'Merchant LTV',arpa:'Monthly merchant ARPA',payback:'Payback',churn:'Monthly churn',margin:'Contribution margin',arpu:'Monthly user ARPU',brand:'Brand spend per net user',volume:'Annual online sales volume',life:'Expected lifetime'};
 function unitEdit(k,i){
- const id={ratio:'acq',cac:'acq',ltv:'ch',arpa:'g38:',payback:'acq',churn:'ch',margin:'g55:',arpu:'g40:',brand:'g74:',volume:'vol',life:'ch'}[k];
+ const id={ratio:'acq',cac:'acq',ltv:'ch',arpa:'g38:',payback:'acq',churn:'ch',margin:'g55:',arpu:'g40:',brand:'u',volume:'vol',life:'ch'}[k];
  const percent=['margin','churn'].includes(k);
- return spec(unitNames[k],yearName(i),percent?'%':k==='ratio'?'×':['life','payback'].includes(k)?'months':'$',m=>k==='life'?1/m.unit[i].churn:m.unit[i][k]*(percent?100:1),id+i,'Adjusts '+({acq:'acquisition spending',ch:'monthly merchant churn','g38:':'merchant core revenue rates','g55:':'variable costs','g40:':'user and partner revenue rates','g74:':'sales and marketing spend',vol:'merchant sales volume'})[id]+' in '+yearName(i)+'.',id==='ch'?{base:model.unit[i].churn,low:.00001,high:.99}:{})
+ return spec(unitNames[k],yearName(i),percent?'%':k==='ratio'?'×':['life','payback'].includes(k)?'months':'$',m=>k==='life'?1/m.unit[i].churn:m.unit[i][k]*(percent?100:1),id+i,'Adjusts '+({acq:'acquisition spending',ch:'monthly merchant churn','g38:':'merchant core revenue rates','g55:':'variable costs','g40:':'user and partner revenue rates',u:'active user acquisition',vol:'merchant sales volume'})[id]+' in '+yearName(i)+'.',k==='brand'?{brandYear:i}:id==='ch'?{base:model.unit[i].churn,low:.00001,high:.99}:{})
 }
 function trend(k,j){
  const t=times()[j],i=interval==='Monthly'?cut:interval==='Annual'?j:Math.floor(j/2);
@@ -1052,6 +1066,8 @@ function solve(s,target){
  const name=scenario.value,old=s.get(model),key=s.keys[0],base=tweaks[key]??s.base??1;
  const run=x=>{
   const edits={...tweaks};
+  if(key==='d4')for(const i of allYears)delete edits['share'+i];
+  if(key==='d3')for(const i of allYears)delete edits['ch'+i];
   if(s.funds&&s.keys.length===2){
     edits.fund0=model.cash[0].fund*x;edits.fund3=model.cash[3].fund*x;
     const m=simulate(name,edits);return {m,edits,v:s.get(m)}
@@ -1061,7 +1077,16 @@ function solve(s,target){
   return {m,edits,v:s.get(m)}
  };
  if(!Number.isFinite(target)||target<(s.min??-1e10)||target>(s.max??1e10))throw Error('Enter a value within the allowed range.');
- if(s.direct)return run(target*s.direct);
+ if(s.brandYear!==undefined){
+  const i=s.brandYear,v=model.years[i].values;
+  if(target<=0)throw Error('Enter a positive amount.');
+  const r=solve(cohort('u',i),(model.months[12*i-1]?.u||0)+(v[60]+v[61])/target);
+  return {...r,v:s.get(r.m)};
+ }
+ if(s.direct){
+  if(key==='d0'||key==='d1')return run((tweaks[key]??originals[name].drivers[+key[1]])*target/old);
+  return run(target*s.direct);
+ }
  let start=s.keys.length>1?1:base;
  let x=start,prev=old;
  for(let n=0;n<14;n++){
