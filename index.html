@@ -343,6 +343,12 @@ main{max-width:1200px}
 #kpis>div,.metric,.part,#center,.sum,.pairlist b,.stats strong,#reading,td:not(:first-child){cursor:pointer}
 #kpis strong:hover,.metric strong:hover,.part b:hover,.stats strong:hover,.pairlist b:hover,td:not(:first-child):hover{text-decoration:underline dotted #118679;text-underline-offset:4px}
 @media(max-width:680px){.mast{flex-wrap:wrap;gap:10px}.mast .sub{width:100%;justify-content:flex-start;gap:5px}.mast .sub label{margin-right:auto;min-width:0;flex:1}.mast #scenario{width:100%;min-width:0;max-width:160px;font-size:13px;padding-left:7px}.mast .sub button{font-size:13px;padding:8px}.mast #undo{font-size:0}.mast #undo:before{content:"↶";font-size:15px}#editForm{padding:18px}#preview div{font-size:12px}}
+@media screen{
+:root{--control-height:40px}
+button:not(.row),select{box-sizing:border-box;height:var(--control-height);min-height:var(--control-height);padding-block:0!important;line-height:1.2}
+#editForm #closeEdit{width:var(--control-height);flex-shrink:0}
+#steps{padding-block:0}
+}
 </style>
 </head>
 <body><main>
